@@ -7,6 +7,10 @@ from typing import Any, Dict
 from radar.analysis.runner import dumps
 from radar.core.registry import ANALYZERS
 
+# 详情页标签里表示时代背景的那几个，剧集库按它筛「题材」；同时出现多个时按这个顺序取第一个（「架空」常和「古代」一起出现）
+ERA_TAGS = ("现代", "古代", "年代", "民国", "未来", "架空")
+KIND_BOARDS = ("real", "ai", "comic")
+
 META_KEYS = ("tags", "detail_tags", "synopsis", "cover", "adaptation", "first_visible", "episodes", "cast", "first_seen", "last_seen", "boards_seen")
 
 
@@ -38,10 +42,21 @@ def dramas(ctx) -> Dict[str, Any]:
             "points": points,
         }
         ctx.emit(f"dramas/{item_id}.json", dumps(record))
+        detail_tags = meta.get("detail_tags") or []
+        labels = [t for t in dict.fromkeys((meta.get("tags") or []) + detail_tags) if t not in ERA_TAGS]
+        seen = meta.get("boards_seen") or []
+        kind = latest.get("kind") if latest.get("kind") not in (None, "unknown") else next((b for b in KIND_BOARDS if b in seen), "unknown")
+        fav = next((p["fav"] for p in reversed(points) if p.get("fav") is not None), None)
+        adaptation = meta.get("adaptation") or {}
         index.append({
             "id": item_id,
             "title": record["title"],
-            "tags": meta.get("tags") or [],
+            "tags": labels,
+            "era": next((t for t in ERA_TAGS if t in detail_tags), None),
+            "kind": kind,
+            "fav": fav,
+            "first_visible": meta.get("first_visible"),
+            "novel": adaptation.get("work"),
             "last_seen": points[-1]["date"],
             "best": min(best.values()) if best else None,
             "ranks": latest.get("ranks") or {},
