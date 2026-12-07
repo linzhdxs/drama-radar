@@ -28,6 +28,16 @@ watchlist = [
   # "https://hongguoduanju.com/detail?series_id=7686713195246930968",
 ]
 
+# 改编来源：从短剧百科（duanjubaike.org）的详情页读原著小说（只收番茄小说）。
+# 它的搜索页不对程序开放，所以靠订阅 + 从新到旧补扫详情页，自己攒一份「剧名 → 原著」索引，存在 data/baike/。
+[sources.hongguo.baike]
+enabled = true
+base_url = "https://duanjubaike.org"
+request_interval_seconds = 1.0   # 相邻两次请求的最小间隔
+timeout_seconds = 20
+backfill_since = "2026-09"       # 补旧数据补到哪个月（按短剧百科收录时间，从 sitemap 定位）
+backfill_minutes = 40            # 每次定时任务补扫多久
+
 [analysis]
 top_n = 50                  # 飙升榜等列表保留前多少名
 new_drama_max_age_days = 7  # 上线不超过这么多天算新剧（短剧更新快，默认一周）

@@ -5,6 +5,10 @@
     python -m radar run                collect + build
     python -m radar serve              本地预览 _site/
     python -m radar plugins            列出已注册的数据源、分析器、报告器
+    python -m radar baike feed         读短剧百科订阅，把新剧的原著记进索引
+    python -m radar baike backfill     从新到旧补扫短剧百科详情页（可中断，下次接着扫）
+    python -m radar baike apply        按索引重算剧集目录里所有剧的改编来源
+    python -m radar baike lookup 剧名  查一部剧的原著
 """
 
 from __future__ import annotations
@@ -96,6 +100,47 @@ def cmd_plugins(config, args) -> int:
     return 0
 
 
+def cmd_baike(config, args) -> int:
+    from radar.core.store import read_json, write_json
+    from radar.sources.hongguo import baike
+
+    settings = dict(config.source("hongguo").get("baike") or {})
+    if not settings.get("enabled", True):
+        log("[baike] 已在 config.toml 关闭")
+        return 0
+    index = baike.BaikeIndex(baike.index_folder(config.paths.data))
+    if args.action == "lookup":
+        catalog = read_json(config.paths.catalog("hongguo"), {}) or {}
+        fv = next((e.get("first_visible") for e in catalog.values() if e.get("title") == args.title), None)
+        print(index.lookup(args.title, fv) or "没查到")
+        return 0
+    if args.action == "apply":
+        path = config.paths.catalog("hongguo")
+        catalog = read_json(path, {}) or {}
+        changed = baike.apply_to_catalog(catalog, index, baike.synopsis_fallback)
+        if changed:
+            write_json(path, catalog)
+        found = sum(1 for e in catalog.values() if e.get("adaptation"))
+        log(f"[baike] 剧集目录 {len(catalog)} 部，有原著 {found} 部，本次变化 {changed} 部")
+        return 0
+    client = baike.BaikeClient(
+        base_url=settings.get("base_url", "https://duanjubaike.org"),
+        user_agent=config.source("hongguo").get("user_agent", "drama-radar/0.1"),
+        min_interval=float(settings.get("request_interval_seconds", 1.0)),
+        timeout=float(settings.get("timeout_seconds", 20)),
+    )
+    try:
+        if args.action == "feed":
+            baike.update_from_feed(index, client, log)
+        else:
+            minutes = args.minutes if args.minutes is not None else float(settings.get("backfill_minutes", 40))
+            baike.backfill(index, client, since=str(settings.get("backfill_since", "2026-09")),
+                           max_seconds=minutes * 60, limit=args.limit, log=log)
+    finally:
+        index.save()
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="radar", description="短剧雷达")
     parser.add_argument("--config", help="配置文件路径，默认是仓库根目录的 config.toml")
@@ -117,6 +162,11 @@ def main(argv=None) -> int:
     serve.add_argument("--out", default="_site")
     serve.add_argument("--port", type=int, default=8765)
     sub.add_parser("plugins", help="列出插件")
+    bk = sub.add_parser("baike", help="短剧百科原著索引")
+    bk.add_argument("action", choices=["feed", "backfill", "apply", "lookup"])
+    bk.add_argument("title", nargs="?", help="lookup 时的剧名")
+    bk.add_argument("--minutes", type=float, help="backfill 最多跑多少分钟，默认看 config.toml")
+    bk.add_argument("--limit", type=int, help="backfill 最多看多少页")
 
     args = parser.parse_args(argv)
     config = load_config(args.config)
@@ -130,6 +180,8 @@ def main(argv=None) -> int:
         return cmd_build(config, args) or code
     if args.cmd == "serve":
         return cmd_serve(config, args)
+    if args.cmd == "baike":
+        return cmd_baike(config, args)
     return cmd_plugins(config, args)
 
 

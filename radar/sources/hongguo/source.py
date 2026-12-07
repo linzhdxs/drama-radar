@@ -11,9 +11,9 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from radar.core.http import FetchError, Fetcher
 from radar.core.registry import SOURCES
-from radar.core.text import parse_adaptation
 from radar.core.timeutil import days_between, utc_stamp
 from radar.sources.base import SCHEMA_VERSION, CollectError, CollectResult, Source
+from radar.sources.hongguo.baike import BaikeIndex, apply_to_catalog, index_folder, synopsis_fallback
 from radar.sources.hongguo.parse import (
     ParseError,
     extract_id,
@@ -108,6 +108,8 @@ class HongguoSource(Source):
             if sid in catalog:
                 catalog[sid]["removed_on"] = batch
         self._update_catalog(catalog, items, list_items, details, boards, batch)
+        # 改编来源：短剧百科的原著索引（只收番茄小说），查不到再看简介里有没有写明番茄原著
+        apply_to_catalog(catalog, BaikeIndex(index_folder(self.config.paths.data)), synopsis_fallback)
         self.store.save_catalog(catalog)
         msg = f"{len(items)} 部剧，{sum(len(b['items']) for b in boards.values())} 个榜单条目，{self.fetcher.requests} 次请求"
         if removed:
@@ -299,7 +301,6 @@ class HongguoSource(Source):
             synopsis = li.get("synopsis") or de.get("synopsis")
             if synopsis:
                 entry["synopsis"] = synopsis
-                entry["adaptation"] = parse_adaptation(synopsis)
             cover = li.get("cover") or de.get("cover")
             if cover:
                 entry["cover"] = cover

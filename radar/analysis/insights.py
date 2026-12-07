@@ -67,8 +67,7 @@ def insights(ctx) -> Dict[str, Any]:
         say("new_share", f"上线 {life['max_age_days']} 天内的新剧贡献了{boards['boards'][main]['label']} {trend[-1]['heat_share']:.0%} 的热度（{trend[-1]['count']} 部）。")
     adapted = [a for a in life.get("adapted", [])]
     if adapted:
-        tomato = sum(1 for a in adapted if a["platform"] == "番茄小说")
-        say("ip", f"在榜剧里有 {len(adapted)} 部在简介中注明改编自小说，其中番茄小说 {tomato} 部。")
+        say("ip", f"在榜剧里有 {len(adapted)} 部改编自番茄小说。")
     if potential.get("items"):
         p = potential["items"][0]
         say("potential", f"潜力新剧第一：《{p['title']}》，潜力分 {p['score']:.0f}（{'；'.join(p['reasons'])}）。", id=p["id"])

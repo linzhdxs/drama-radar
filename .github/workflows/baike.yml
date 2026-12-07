@@ -1,0 +1,53 @@
+name: baike
+
+# 短剧百科原著索引：每小时读一次订阅（新剧），再补扫一段旧编号，只提交 data/baike/。
+# 剧集目录里的改编来源由 radar 每次采集时按最新索引整体重算，两个工作流不改同一个文件。
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      backfill_minutes:
+        description: "补旧数据最多跑多少分钟（0 = 只读订阅）"
+        default: "40"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: baike
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Feed
+        run: python -m radar baike feed
+
+      - name: Backfill
+        if: (inputs.backfill_minutes || '40') != '0'
+        run: python -m radar baike backfill --minutes "${{ inputs.backfill_minutes || '40' }}"
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/baike/
+          if git diff --cached --quiet; then
+            echo "索引没有变化"
+            exit 0
+          fi
+          git commit -m "baike: $(TZ=Asia/Shanghai date '+%F %H:%M')"
+          for i in 1 2 3; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 10
+          done
+          exit 1

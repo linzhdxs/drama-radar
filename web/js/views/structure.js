@@ -39,7 +39,7 @@ export default {
 
       const adaptedHere = data.adapted;
       body.append(h("div", { class: "grid cols-2 section" },
-        ui.card("改编来源", `${b.label}里，简介中注明「改编自…」的剧`, ui.table([
+        ui.card("改编来源", `${b.label}里，有番茄小说原著的剧（来自短剧百科）`, ui.table([
           { key: "platform", label: "来源", sortable: false },
           { key: "count", label: "部数", num: true },
         ], b.adaptation, { sortKey: "count", sortDir: "desc" })),
@@ -50,12 +50,11 @@ export default {
           { key: "days", label: "用时", num: true, render: (r) => fmt.days(r.days) },
         ], data.time_to_board.recent, { limit: 10, emptyText: "暂无" })),
       ));
-      body.append(h("div", { class: "section" }, ui.card(`注明改编的在榜剧 · ${adaptedHere.length} 部`, "所有榜去重，按最好名次排序", ui.table([
+      body.append(h("div", { class: "section" }, ui.card(`有番茄原著的在榜剧 · ${adaptedHere.length} 部`, "所有榜去重，按最好名次排序", ui.table([
         { key: "best_rank", label: "最好名次", num: true },
         { key: "title", label: "剧名", render: (r) => ui.dramaLink(app, r) },
         { key: "platform", label: "来源" },
         { key: "work", label: "原作", render: (r) => `《${r.work}》` },
-        { key: "author", label: "作者" },
         { key: "heat", label: "热度", num: true, render: (r) => fmt.count(r.heat) },
       ], adaptedHere, { sortKey: "best_rank", limit: 20 }))));
     }
