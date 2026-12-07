@@ -4,18 +4,20 @@ from radar.core.http import Fetcher
 from radar.core.store import Store
 from radar.sources.base import CollectError
 from radar.sources.hongguo import HongguoSource
+from radar.sources.hongguo.source import board_tags
 from tests.helpers import fixture, temp_config
 
 RANK = fixture("hongguo_rank_ai_p2.html")
+RANK_TEXT = fixture("hongguo_rank_ai_p2_text_categories.html")
 DETAIL = fixture("hongguo_detail.html")
 SEARCH = fixture("hongguo_search.html")
 
 
-def make_opener(calls, fail_rank=False, gone=()):
+def make_opener(calls, fail_rank=False, gone=(), rank=RANK):
     def opener(url, headers, timeout):
         calls.append((url, headers["User-Agent"]))
         if "/rank/" in url:
-            return (500, {}, b"") if fail_rank else (200, {}, RANK.encode("utf-8"))
+            return (500, {}, b"") if fail_rank else (200, {}, rank.encode("utf-8"))
         if "/detail" in url and any(g in url for g in gone):
             return 404, {}, b""
         if "/detail" in url:
@@ -77,6 +79,24 @@ class TestCollect(unittest.TestCase):
         catalog[watched] = {"title": "首辅娇娘", "removed_on": "2026-10-17"}
         store.save_catalog(catalog)
         self.assertNotIn(watched, source._tracked_ids({}, [{"id": watched}], "2026-10-18", catalog))
+
+    def test_board_tags(self):
+        old = {"tags": ["脑洞", "系统", "逆袭"]}
+        self.assertEqual(board_tags(old, ["都市", "系统"]), (["脑洞", "系统", "逆袭"], []))
+        new = {"tags": ["灾难"], "tags_partial": True, "category_extra": ["苏默", "末世灾难"]}
+        self.assertEqual(board_tags(new, ["灾难", "末世灾难", "大男主", "穿越"]), (["灾难", "末世灾难", "大男主"], ["苏默"]))
+        self.assertEqual(board_tags(new, None), (["灾难"], []))
+        self.assertEqual(board_tags({}, ["灾难"]), ([], []))
+
+    def test_text_categories_page_still_gets_three_tags(self):
+        source, store = make_source(self.config, self.calls, rank=RANK_TEXT)
+        snap = source.collect("2026-12-07").snapshot
+        store.save(snap)
+        catalog = store.load_catalog()
+        on_board = {x["id"] for b in snap["boards"].values() for x in b["items"]}
+        for sid in on_board:
+            self.assertTrue(1 <= len(snap["items"][sid]["tags"]) <= 3)
+            self.assertTrue(catalog[sid]["tags"])
 
     def test_rank_failure_raises(self):
         source, _ = make_source(self.config, self.calls, fail_rank=True)

@@ -33,6 +33,22 @@ BOARDS: Dict[str, Tuple[str, str]] = {
 _LIST_FIELDS = ("title", "heat", "fav", "like", "rating")
 
 
+def board_tags(li: Dict[str, Any], detail_tags: Optional[List[str]]) -> Tuple[List[str], List[str]]:
+    """榜单页的题材标签，返回 (题材, 主角名)。
+
+    旧版榜单页直接给 3 个分类；2026-11 起只给「题材 · 主角 · 主角」这样的纯文本（见 parse 的 tags_partial）。
+    旧版的 3 个分类和详情页标签的前 3 个几乎总是一致，所以新版有详情页时取详情页前 3 个，口径不变；
+    分类行剩下的词不在详情页标签里的，当作主角名。没有详情页时只能先记下题材这一项。
+    """
+    tags = li.get("tags") or []
+    if not li.get("tags_partial"):
+        return tags, []
+    extra = li.get("category_extra") or []
+    if not detail_tags:
+        return tags, []
+    return list(detail_tags[:3]), [x for x in extra if x not in detail_tags]
+
+
 @SOURCES.register("hongguo")
 class HongguoSource(Source):
     id = "hongguo"
@@ -249,8 +265,12 @@ class HongguoSource(Source):
             if "title" not in item and known.get("title"):
                 item["title"] = known["title"]
             item["heat_exact"] = de.get("heat") is not None
-            # 题材标签以榜单页的 3 个分类为准；不在榜上时用以前记下的，再不行用详情页的标签
-            item["tags"] = li.get("tags") or known.get("tags") or de.get("detail_tags") or []
+            # 题材标签以榜单页的 3 个分类为准；不在榜上时用以前记下的，再不行用详情页的前 3 个标签
+            detail_tags = de.get("detail_tags") or known.get("detail_tags")
+            tags, leads = board_tags(li, detail_tags)
+            item["tags"] = tags or known.get("tags") or (detail_tags or [])[:3]
+            if leads:
+                item["leads"] = leads
             item["status_tags"] = li.get("status_tags") or []
             for key in ("rating_count", "review_count", "episodes", "episodes_total", "status_code", "first_visible", "pay_type"):
                 if de.get(key) is not None:
@@ -269,11 +289,13 @@ class HongguoSource(Source):
             li = list_items.get(sid, {})
             de = details.get(sid, {})
             entry["title"] = item.get("title") or entry.get("title")
-            if li.get("tags"):
-                entry["tags"] = li["tags"]
             for key in ("detail_tags", "first_visible", "episodes", "cast"):
                 if de.get(key):
                     entry[key] = de[key]
+            if li.get("tags") or not entry.get("tags"):
+                entry["tags"] = item.get("tags") or entry.get("tags") or []
+            if item.get("leads"):
+                entry["leads"] = item["leads"]
             synopsis = li.get("synopsis") or de.get("synopsis")
             if synopsis:
                 entry["synopsis"] = synopsis

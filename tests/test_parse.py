@@ -62,6 +62,19 @@ class TestHongguoParse(unittest.TestCase):
             self.assertIsNotNone(item["heat"])
         self.assertEqual([i["rank"] for i in page["items"]], list(range(21, 41)))
 
+    def test_rank_page_text_categories(self):
+        # 2026-11 改版后的榜单页：分类行是纯文本「题材 · 主角 · 主角」，真人/漫剧榜前面还多一个形式词
+        page = parse_rank_page(fixture("hongguo_rank_ai_p2_text_categories.html"), "2026-12-07")
+        self.assertEqual(len(page["items"]), 20)
+        first = page["items"][0]
+        self.assertEqual(first["title"], "烬九州：三十七季")
+        self.assertEqual(first["tags"], ["古装"])
+        self.assertTrue(first["tags_partial"])
+        self.assertEqual(first["category_extra"], ["萧尘", "刘虎"])
+        for item in page["items"]:
+            self.assertEqual(len(item["tags"]), 1)
+            self.assertNotIn(item["tags"][0], ("漫剧", "AI剧", "真人剧", "短剧"))
+
     def test_rank_page_without_items(self):
         with self.assertRaises(ParseError):
             parse_rank_page("<html><body>维护中</body></html>", "2026-10-17")

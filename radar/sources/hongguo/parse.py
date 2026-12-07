@@ -29,7 +29,9 @@ LIKE_RE = re.compile(r"(\d+(?:\.\d+)?\s*(?:万|亿)?)\s*点赞")
 UPDATED_RE = re.compile(r"(\d{1,2})月(\d{1,2})日已更新")
 
 _VOID = {"img", "source", "br", "hr", "input", "meta", "link", "wbr", "area", "base", "col", "embed", "param", "track"}
-_TEXT_ROLES = {"title", "badge", "metrics", "eng_li", "category", "desc", "page_link"}
+_TEXT_ROLES = {"title", "badge", "metrics", "eng_li", "categories", "category", "desc", "page_link"}
+# 分类行里表示作品形式的词，不算题材
+_FORM_TAGS = {"漫剧", "AI剧", "真人剧", "短剧"}
 
 
 class _RankPageParser(HTMLParser):
@@ -161,6 +163,15 @@ class _RankPageParser(HTMLParser):
                 item["status_tags"].append(text)
         elif role == "category" and text:
             item["tags"].append(text)
+        elif role == "categories" and text and not item["tags"]:
+            # 2026-11 起分类行改成纯文本「漫剧 · 灾难 · 苏默 · 阿鱼」：形式 · 题材 · 主角或补充标签。
+            # 只有题材这一项可靠；后面几项是人名还是标签，要和详情页标签对照才分得清（见 source._board_tags）。
+            parts = [p for p in clean_tags(re.split(r"\s*[·•]\s*", text)) if p not in _FORM_TAGS]
+            if parts:
+                item["tags"] = parts[:1]
+                item["tags_partial"] = True
+                if parts[1:]:
+                    item["category_extra"] = parts[1:]
         elif role == "desc":
             item["synopsis"] = text
 
