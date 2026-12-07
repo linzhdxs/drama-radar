@@ -55,6 +55,10 @@ class Source(ABC):
     def collect(self, batch: str, force: bool = False, allow_stale: bool = False) -> CollectResult:
         """采集一个批次。成功时返回快照（调用方负责保存）。"""
 
+    def prepare_catalog(self, catalog: Dict[str, Any]) -> Dict[str, Any]:
+        """分析前对剧集目录做的补充（比如按最新的外部索引补改编来源）；默认原样返回。"""
+        return catalog
+
     def item_url(self, item_id: str) -> Optional[str]:
         """单部剧的官方页面地址，看板上用来跳转。"""
         return None

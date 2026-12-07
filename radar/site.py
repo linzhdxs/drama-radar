@@ -23,7 +23,7 @@ def analyze_source(config: Config, source_id: str, out: Path, log: Callable[[str
         log(f"[{source_id}] 还没有快照，跳过分析")
         return entry
     window = int(config.general.get("history_window_days", 400))
-    history = History(source_id, store.load_range(start=shift(dates[-1], -window)), store.load_catalog(),
+    history = History(source_id, store.load_range(start=shift(dates[-1], -window)), source.prepare_catalog(store.load_catalog()),
                       board_order=list(source.board_labels()))
     ctx = Context(source=source, history=history, config=config)
     log(f"[{source_id}] 分析 {len(history.dates)} 天的快照（{history.dates[0]} ~ {history.dates[-1]}）")

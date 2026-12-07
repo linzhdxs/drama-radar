@@ -1,7 +1,7 @@
 name: baike
 
 # 短剧百科原著索引：每小时读一次订阅（新剧），再补扫一段旧编号，只提交 data/baike/。
-# 剧集目录里的改编来源由 radar 每次采集时按最新索引整体重算，两个工作流不改同一个文件。
+# 索引有变化就重新生成看板并部署（生成时按最新索引补改编来源），不改 data/catalog/，和 radar 不冲突。
 on:
   schedule:
     - cron: "17 * * * *"
@@ -13,6 +13,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: baike
@@ -22,6 +24,8 @@ jobs:
   index:
     runs-on: ubuntu-latest
     timeout-minutes: 55
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -37,17 +41,42 @@ jobs:
         run: python -m radar baike backfill --minutes "${{ inputs.backfill_minutes || '40' }}"
 
       - name: Commit
+        id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/baike/
           if git diff --cached --quiet; then
             echo "索引没有变化"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
           git commit -m "baike: $(TZ=Asia/Shanghai date '+%F %H:%M')"
           for i in 1 2 3; do
             git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
             sleep 10
           done
           exit 1
+
+      - name: Build site
+        if: steps.commit.outputs.changed == 'true'
+        run: |
+          git pull --rebase origin "${GITHUB_REF_NAME}" || true
+          python -m radar build --out _site
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.commit.outputs.changed == 'true'
+        with:
+          path: _site
+
+  deploy:
+    needs: index
+    if: needs.index.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

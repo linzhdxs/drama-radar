@@ -69,6 +69,11 @@ class HongguoSource(Source):
     def board_labels(self) -> Dict[str, str]:
         return {b: BOARDS[b][1] for b in self.board_ids}
 
+    def prepare_catalog(self, catalog):
+        # 原著索引每小时都在长，生成看板时按最新索引重算一遍，不用等下一次采集
+        apply_to_catalog(catalog, BaikeIndex(index_folder(self.config.paths.data)), synopsis_fallback)
+        return catalog
+
     def item_url(self, item_id: str) -> str:
         return f"{self.base}/detail?series_id={item_id}"
 
