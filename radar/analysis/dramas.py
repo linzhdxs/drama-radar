@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from radar.analysis.runner import dumps
 from radar.core.registry import ANALYZERS
@@ -10,6 +10,33 @@ from radar.core.registry import ANALYZERS
 # 详情页标签里表示时代背景的那几个，剧集库按它筛「题材」；同时出现多个时按这个顺序取第一个（「架空」常和「古代」一起出现）
 ERA_TAGS = ("现代", "古代", "年代", "民国", "未来", "架空")
 KIND_BOARDS = ("real", "ai", "comic")
+
+# 男女频：红果不直接给，按详情页标签推断。有「大男主」「大女主」的直接定；
+# 否则数两边的倾向标签，哪边多算哪边，一样多（含都没有）就不判断。
+MALE_TAGS = frozenset((
+    "大男主", "系统", "玄幻", "玄幻仙侠", "修真", "修仙问道", "升级流", "无敌强者", "男强", "战神", "赘婿", "赘婿逆袭",
+    "异能", "末世", "末世灾难", "无限流", "热血", "战斗", "势力纷争", "扮猪吃虎", "征战", "王朝争霸", "御兽",
+    "副本闯关", "游戏世界", "都市玄幻", "降妖除魔", "法宝神器", "传承觉醒", "囤物资", "求生", "兵王", "神豪",
+    "江湖武侠", "武修", "养妻女",
+))
+FEMALE_TAGS = frozenset((
+    "大女主", "爱情", "都市爱情", "古风爱情", "年代爱情", "奇幻爱情", "恋爱", "先婚后爱", "闪婚", "总裁", "宠妻",
+    "追妻", "萌宝", "团宠", "女性成长", "女强", "直爽女主", "替嫁", "高糖甜蜜", "甜宠", "宫斗", "宅斗", "落魄千金",
+    "马甲文", "大叔", "年龄差", "暗恋成真", "双向救赎", "忠诚男主", "日久生情", "暧昧拉扯", "逃婚", "逼婚", "虐恋",
+    "姐妹情", "真假千金",
+))
+
+
+def guess_channel(tags) -> Optional[str]:
+    t = set(tags or [])
+    if "大男主" in t:
+        return "男频"
+    if "大女主" in t:
+        return "女频"
+    male, female = len(t & MALE_TAGS), len(t & FEMALE_TAGS)
+    if male != female:
+        return "男频" if male > female else "女频"
+    return None
 
 META_KEYS = ("tags", "detail_tags", "synopsis", "cover", "adaptation", "first_visible", "episodes", "cast", "first_seen", "last_seen", "boards_seen")
 
@@ -53,6 +80,7 @@ def dramas(ctx) -> Dict[str, Any]:
             "title": record["title"],
             "tags": labels,
             "era": next((t for t in ERA_TAGS if t in detail_tags), None),
+            "channel": guess_channel(detail_tags or meta.get("tags")),
             "kind": kind,
             "fav": fav,
             "first_visible": meta.get("first_visible"),
