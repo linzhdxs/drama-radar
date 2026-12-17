@@ -1,12 +1,12 @@
 {
  "backfill_done": false,
- "backfill_next": 116171,
- "feed_checked_at": "2026-12-16T23:25:50Z",
- "feed_updated": "2026-12-16T22:05:39+08:00",
+ "backfill_next": 113770,
+ "feed_checked_at": "2026-12-17T05:52:28Z",
+ "feed_updated": "2026-12-17T13:01:52+08:00",
  "floor": {
   "id": 42622,
   "since": "2026-09"
  },
  "gaps": [],
- "max_id": 163611
+ "max_id": 163964
 }
